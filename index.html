@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>SALÓN DE BELLEZA</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+body{
+  font-family:'Segoe UI',sans-serif;
+  margin:0;
+  background:#fff0f5;
+  color:#4b004b;
+}
+
+header{
+  background:linear-gradient(90deg,#ff69b4,#d63384);
+  padding:20px;
+  text-align:center;
+  color:white;
+  font-size:26px;
+}
+
+.container{
+  max-width:500px;
+  margin:20px auto;
+  background:white;
+  padding:20px;
+  border-radius:15px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.1);
+}
+
+/* calendario */
+#calendar{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:6px;
+  margin-top:10px;
+}
+
+.day{
+  background:#ffe4ec;
+  padding:10px;
+  border-radius:8px;
+  text-align:center;
+  cursor:pointer;
+  font-size:12px;
+}
+
+.day:hover{
+  background:#ff69b4;
+  color:white;
+}
+
+.day.selected{
+  background:#d63384;
+  color:white;
+  font-weight:bold;
+}
+
+.day-name{
+  font-size:10px;
+}
+
+/* inputs */
+select,input{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  border-radius:8px;
+  border:1px solid #ffb6c1;
+}
+
+button{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  background:#d63384;
+  color:white;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+button:hover{
+  background:#ff69b4;
+}
+
+/* check */
+.check{
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%) scale(0.8);
+  background:white;
+  padding:25px;
+  border-radius:15px;
+  text-align:center;
+  opacity:0;
+  transition:0.3s;
+}
+
+.check.show{
+  opacity:1;
+  transform:translate(-50%,-50%) scale(1);
+}
+
+.check svg{
+  width:60px;
+  stroke:#ff69b4;
+  stroke-width:4;
+  stroke-dasharray:50;
+  stroke-dashoffset:50;
+  animation:draw 0.5s forwards;
+}
+
+@keyframes draw{
+  to{stroke-dashoffset:0;}
+}
+</style>
+</head>
+
+<body>
+
+<header>💖 SALÓN DE BELLEZA </header>
+
+<div class="container">
+
+<select id="month"></select>
+
+<div id="calendar"></div>
+<p id="selectedDateText"></p>
+
+<select id="hour"></select>
+
+<input type="text" id="client" placeholder="Nombre cliente">
+<input type="text" id="dni" placeholder="DNI / Teléfono">
+
+<select id="service">
+<option>Corte de cabello</option>
+<option>Peinado profesional</option>
+<option>Tinte completo</option>
+<option>Mechas o balayage</option>
+<option>Alisado</option>
+<option>Tratamiento capilar</option>
+<option>Manicure</option>
+<option>Pedicure</option>
+<option>Uñas acrílicas o gel</option>
+<option>Limpieza facial</option>
+<option>Maquillaje profesional</option>
+<option>Depilación facial</option>
+<option>Depilación corporal</option>
+<option>Diseño de cejas</option>
+<option>Extensión de pestañas</option>
+<option>Spa capilar</option>
+</select>
+
+<select id="amount"></select>
+
+<button onclick="save()">Guardar cita</button>
+<button onclick="excel()">Descargar Excel</button>
+
+</div>
+
+<!-- check -->
+<div id="check" class="check">
+<svg viewBox="0 0 52 52">
+<path fill="none" d="M14 27 l10 10 l16 -16"/>
+</svg>
+<p>Cita guardada</p>
+</div>
+
+<script>
+let citas=JSON.parse(localStorage.getItem("citas"))||[];
+
+const meses=["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+"Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+const diasSemana=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+
+let selectedDay=null;
+
+// cargar meses
+const month=document.getElementById("month");
+meses.forEach((m,i)=>month.innerHTML+=`<option value="${i}">${m}</option>`);
+
+// calendario
+function generarCalendario(){
+ let cal=document.getElementById("calendar");
+ cal.innerHTML="";
+ let m=parseInt(month.value);
+ let dias=new Date(2026,m+1,0).getDate();
+
+ for(let d=1;d<=dias;d++){
+  let fecha=new Date(2026,m,d);
+  let nombre=diasSemana[fecha.getDay()];
+
+  let div=document.createElement("div");
+  div.className="day";
+  div.innerHTML=`<div class="day-name">${nombre}</div>${d}`;
+
+  div.onclick=()=>{
+    document.querySelectorAll(".day").forEach(el=>el.classList.remove("selected"));
+    div.classList.add("selected");
+    selectedDay=d;
+    document.getElementById("selectedDateText").innerText=
+      `${nombre} ${d} de ${meses[m]}`;
+  };
+
+  cal.appendChild(div);
+ }
+}
+
+month.onchange=generarCalendario;
+generarCalendario();
+
+// horas válidas
+[9,10,11,12,15,16,17,18].forEach(h=>{
+ document.getElementById("hour").innerHTML+=`<option>${h}:00</option>`;
+});
+
+// montos
+for(let i=10;i<=500;i+=10){
+ document.getElementById("amount").innerHTML+=`<option>${i}</option>`;
+}
+
+// guardar
+function save(){
+ if(!selectedDay){
+  alert("Selecciona un día");
+  return;
+ }
+
+ let m=month.value;
+ let h=document.getElementById("hour").value;
+
+ let fecha=`2026-${m}-${selectedDay}`;
+
+ let existe=citas.find(c=>c.fecha==fecha && c.hora==h);
+ if(existe){
+  alert("Hora ocupada");
+  return;
+ }
+
+ let data={
+  fecha,
+  hora:h,
+  cliente:document.getElementById("client").value,
+  dni:document.getElementById("dni").value,
+  servicio:document.getElementById("service").value,
+  monto:document.getElementById("amount").value
+ };
+
+ citas.push(data);
+ localStorage.setItem("citas",JSON.stringify(citas));
+
+ mostrarCheck();
+}
+
+// check animado
+function mostrarCheck(){
+ let c=document.getElementById("check");
+ c.classList.add("show");
+ setTimeout(()=>c.classList.remove("show"),2000);
+}
+
+// excel
+function excel(){
+ let ws=XLSX.utils.json_to_sheet(citas);
+ let wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,ws,"Citas");
+ XLSX.writeFile(wb,"citas.xlsx");
+}
+</script>
+
+</body>
+</html>
